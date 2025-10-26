@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebSocket Client</title>
+    <style>
+      :root {
+        --bg: #0b0f14;
+        --panel: #111826;
+        --muted: #8aa0b7;
+        --text: #d8e2ee;
+        --accent: #60a5fa;
+        --ok: #10b981;
+        --warn: #f59e0b;
+        --err: #ef4444;
+        --border: #223044;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(180deg, #0b0f14, #0b0f14 40%, #0e1522);
+        color: var(--text);
+        font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu,
+          sans-serif;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 32px auto;
+        padding: 0 16px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 12px;
+      }
+      .sub {
+        color: var(--muted);
+        margin-bottom: 20px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        padding: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 16px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      input,
+      select,
+      textarea,
+      button {
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #0b1220;
+        color: var(--text);
+      }
+      input,
+      select {
+        height: 40px;
+        padding: 0 12px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 160px;
+        padding: 12px;
+        resize: vertical;
+        font-family: UI Mono, Consolas, Menlo, monospace;
+      }
+      button {
+        height: 40px;
+        padding: 0 14px;
+        cursor: pointer;
+        transition: 0.15s all ease;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: #3b82f6;
+        color: #071427;
+        font-weight: 700;
+      }
+      button.ghost {
+        background: transparent;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 12px;
+        border: 1px solid var(--border);
+        background: #0a1220;
+      }
+      .badge.ok {
+        color: var(--ok);
+        border-color: rgba(16, 185, 129, 0.3);
+      }
+      .badge.warn {
+        color: var(--warn);
+        border-color: rgba(245, 158, 11, 0.35);
+      }
+      .badge.err {
+        color: var(--err);
+        border-color: rgba(239, 68, 68, 0.35);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .logs {
+        height: 360px;
+        overflow: auto;
+        background: #0a1220;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        padding: 10px;
+        font-family: UI Mono, Consolas, Menlo, monospace;
+      }
+      .log {
+        padding: 8px 10px;
+        border-bottom: 1px dashed #1d2a3e;
+      }
+      .log:last-child {
+        border-bottom: 0;
+      }
+      .log .ts {
+        color: #7ca0c8;
+        margin-right: 8px;
+      }
+      .log .dir {
+        font-weight: 700;
+        margin-right: 6px;
+      }
+      .log .dir.in {
+        color: #8b5cf6;
+      }
+      .log .dir.out {
+        color: #22d3ee;
+      }
+      .log .dir.sys {
+        color: #60a5fa;
+      }
+      .kvs {
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        gap: 8px;
+        align-items: center;
+      }
+      .help {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .footer {
+        margin-top: 22px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--muted);
+      }
+      .pill {
+        border: 1px dashed var(--border);
+        padding: 8px 10px;
+        border-radius: 10px;
+      }
+      code {
+        background: #0a1220;
+        border: 1px solid var(--border);
+        padding: 2px 6px;
+        border-radius: 8px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .select {
+        height: auto;
+      }
+      select#closeCode {
+        width: 120px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>WebSocket Client</h1>
+
+      <div class="card" style="margin-bottom: 16px">
+        <div class="row" style="justify-content: space-between">
+          <div class="row" id="statusBox">
+            <span class="badge" id="statusBadge"
+              ><span>•</span> <span id="statusText">DISCONNECTED</span></span
+            >
+          </div>
+          <div class="row">
+            <button class="ghost" id="btnExport">Export Log</button>
+            <button class="ghost" id="btnClear">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="kvs">
+            <label for="wsUrl">WS URL</label>
+            <input
+              id="wsUrl"
+              placeholder="wss://domain/ws atau ws://ip:port/ws"
+            />
+
+            <label for="sessionId">Session ID (opsional)</label>
+            <input
+              id="sessionId"
+              placeholder="misal: user-42 (juga bisa dikirim via query)"
+            />
+
+            <label for="room">Room/Channel (opsional)</label>
+            <input id="room" placeholder="misal: general" />
+
+            <label for="subprotocol">Subprotocol (opsional)</label>
+            <input
+              id="subprotocol"
+              placeholder="comma: json,chat (biarkan kosong jika tidak perlu)"
+            />
+
+            <label for="pingInterval">Heartbeat (ms)</label>
+            <input id="pingInterval" type="number" value="25000" />
+
+            <label for="reconnect">Auto Reconnect</label>
+            <select id="reconnect">
+              <option value="true" selected>Yes</option>
+              <option value="false">No</option>
+            </select>
+
+            <label for="headers">Query Params tambahan</label>
+            <input
+              id="headers"
+              placeholder="contoh: token=XYZ&sessionId=user-42"
+            />
+          </div>
+          <div class="row" style="margin-top: 12px">
+            <button class="primary" id="btnConnect">Connect</button>
+            <button id="btnDisconnect" disabled>Disconnect</button>
+            <label class="help"
+              >Auth via query/subprotocol. Browser tidak bisa custom header
+              untuk WebSocket.</label
+            >
+          </div>
+          <div class="row" style="margin-top: 8px">
+            <span class="help"
+              >Status jaringan: <span id="netStatus"></span
+            ></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="two">
+            <div>
+              <label for="payload">Payload (JSON atau string)</label>
+              <textarea id="payload">
+{
+  "type": "conversation",
+  "text": "Ringkas berita ini...",
+  "meta": {"lang":"id"}
+}</textarea
+              >
+              <div class="row" style="margin-top: 8px">
+                <button class="primary" id="btnSend" disabled>Send</button>
+                <button id="btnPing" disabled>Quick Ping</button>
+                <button id="btnCloseGraceful" disabled>Close</button>
+              </div>
+            </div>
+            <div>
+              <label>Aksi cepat</label>
+              <div class="row">
+                <button id="btnJoin" disabled>Join</button>
+                <button id="btnInference" disabled>Inference</button>
+                <button id="btnBroadcastReq" disabled>Broadcast Req</button>
+              </div>
+              <div class="help" style="margin-top: 8px">
+                • <b>Join</b>: kirim event untuk daftar ke room/registri
+                server.<br />
+                • <b>Inference</b>: kirim format standar ke AI server via
+                n8n.<br />
+                • <b>Broadcast Req</b>: minta server mem-broadcast pesan (untuk
+                uji jalur push).
+              </div>
+              <div style="margin-top: 10px">
+                <label for="closeCode">Close code</label>
+                <select id="closeCode">
+                  <option value="1000">1000 Normal</option>
+                  <option value="1001">1001 Going Away</option>
+                  <option value="1011">1011 Server Error</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px">
+        <label>Log</label>
+        <div class="logs" id="logs"></div>
+        <div class="footer">
+          <div class="pill">
+            Contoh URL: <code>wss://domain.tld/ws</code> atau
+            <code>ws://IPSERVER:PORT/ws</code>
+          </div>
+          <div class="help">
+            Jika via HTTPS, gunakan <code>wss://</code> (hindari mixed content).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const $ = (s) => document.querySelector(s);
+      const logsEl = $("#logs");
+      const statusText = $("#statusText");
+      const statusBadge = $("#statusBadge");
+      const netStatusEl = $("#netStatus");
+
+      let ws = null;
+      let hbTimer = null;
+      let reconnectTimer = null;
+      let reconnectAttempt = 0;
+      let manualClose = false;
+      let msgQueue = [];
+
+      function setStatus(kind, text) {
+        statusBadge.className = "badge " + (kind || "");
+        statusText.textContent = text;
+      }
+      function escapeHtml(str) {
+        return String(str).replace(
+          /[&<>\"']/g,
+          (s) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            }[s])
+        );
+      }
+      function log(dir, data) {
+        const el = document.createElement("div");
+        el.className = "log";
+        const ts = new Date().toLocaleTimeString();
+        const pretty = (v) => {
+          if (v instanceof ArrayBuffer)
+            return "[binary] " + v.byteLength + " bytes";
+          if (typeof v === "string") return v;
+          try {
+            return JSON.stringify(v, null, 2);
+          } catch {
+            return String(v);
+          }
+        };
+        el.innerHTML = `<span class="ts">[${ts}]</span><span class="dir ${dir}">${
+          dir === "in" ? "⇦ IN" : dir === "out" ? "⇨ OUT" : "• SYS"
+        }</span><pre style="margin:6px 0 0;white-space:pre-wrap">${escapeHtml(
+          pretty(data)
+        )}</pre>`;
+        logsEl.appendChild(el);
+        logsEl.scrollTop = logsEl.scrollHeight;
+      }
+      function parseMaybeJSON(text) {
+        const t = text.trim();
+        if (
+          (t.startsWith("{") && t.endsWith("}")) ||
+          (t.startsWith("[") && t.endsWith("]"))
+        ) {
+          try {
+            return JSON.parse(t);
+          } catch {}
+        }
+        return text;
+      }
+      function uuid() {
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0,
+            v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      function connect() {
+        const base = $("#wsUrl").value.trim();
+        if (!base) {
+          alert("Isi WS URL");
+          return;
+        }
+        if (location.protocol === "https:" && base.startsWith("ws://")) {
+          log(
+            "sys",
+            "Peringatan: halaman HTTPS tidak boleh membuka ws:// (non-TLS). Gunakan wss:// atau buka halaman via http:// saat test."
+          );
+        }
+        const qpExtra = $("#headers").value.trim();
+        const url = qpExtra
+          ? base + (base.includes("?") ? "&" : "?") + qpExtra
+          : base;
+        const protoRaw = $("#subprotocol").value.trim();
+        const protocols = protoRaw
+          ? protoRaw
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : undefined;
+
+        cleanup();
+        manualClose = false;
+        setStatus("warn", "CONNECTING…");
+        try {
+          ws = protocols ? new WebSocket(url, protocols) : new WebSocket(url);
+        } catch (err) {
+          setStatus("err", "FAILED TO CONSTRUCT");
+          log("sys", "Constructor error: " + err.message);
+          return;
+        }
+
+        ws.binaryType = "arraybuffer";
+
+        ws.onopen = () => {
+          setStatus("ok", "CONNECTED");
+          enableBtns(true);
+          reconnectAttempt = 0;
+          if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
+          startHeartbeat();
+          log("sys", { event: "open" });
+          flushQueue();
+        };
+
+        ws.onmessage = (ev) => {
+          const d = ev.data;
+          if (d instanceof ArrayBuffer) {
+            log("in", d);
+            return;
+          }
+          try {
+            log("in", JSON.parse(d));
+          } catch {
+            log("in", d);
+          }
+        };
+
+        ws.onerror = (e) => {
+          setStatus("err", "ERROR");
+          log("sys", { event: "error", message: e?.message || "" });
+        };
+
+        ws.onclose = (ev) => {
+          enableBtns(false);
+          stopHeartbeat();
+          setStatus("", `DISCONNECTED (${ev.code})`);
+          log("sys", { event: "close", code: ev.code, reason: ev.reason });
+          const allowReconnect = $("#reconnect").value === "true";
+          if (!manualClose && allowReconnect) {
+            scheduleReconnect();
+          }
+        };
+      }
+
+      function enableBtns(on) {
+        $("#btnDisconnect").disabled = !on;
+        $("#btnSend").disabled = !on;
+        $("#btnPing").disabled = !on;
+        $("#btnCloseGraceful").disabled = !on;
+        $("#btnJoin").disabled = !on;
+        $("#btnInference").disabled = !on;
+        $("#btnBroadcastReq").disabled = !on;
+      }
+      function scheduleReconnect() {
+        reconnectAttempt++;
+        const base = Math.min(30000, 1000 * Math.pow(2, reconnectAttempt));
+        const jitter = Math.floor(Math.random() * 1000);
+        const backoff = base + jitter;
+        setStatus("warn", `RECONNECT IN ${Math.round(backoff / 1000)}s`);
+        reconnectTimer = setTimeout(() => connect(), backoff);
+      }
+      function startHeartbeat() {
+        const iv = Math.max(0, parseInt($("#pingInterval").value || 0, 10));
+        if (!iv) return;
+        hbTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            safeSend({ type: "heartbeat", ts: Date.now() });
+          }
+        }, iv);
+      }
+      function stopHeartbeat() {
+        if (hbTimer) {
+          clearInterval(hbTimer);
+          hbTimer = null;
+        }
+      }
+      function cleanup() {
+        stopHeartbeat();
+        if (ws) {
+          try {
+            ws.close();
+          } catch {}
+        }
+        ws = null;
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+      }
+      function disconnect() {
+        manualClose = true;
+        const code = parseInt($("#closeCode").value, 10) || 1000;
+        if (
+          ws &&
+          (ws.readyState === WebSocket.OPEN ||
+            ws.readyState === WebSocket.CONNECTING)
+        ) {
+          try {
+            ws.close(code, "client closed");
+          } catch {}
+        }
+      }
+
+      function baseEnvelope(extra = {}) {
+        const sess = $("#sessionId").value.trim();
+        const room = $("#room").value.trim();
+        return {
+          sessionId: sess || undefined,
+          room: room || undefined,
+          corrId: uuid(),
+          ...extra,
+        };
+      }
+      function flushQueue() {
+        if (msgQueue.length) {
+          for (const m of msgQueue) {
+            rawSend(m);
+          }
+          msgQueue = [];
+        }
+      }
+      function safeSend(objOrStr) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          msgQueue.push(objOrStr);
+          log("sys", { queued: true, data: objOrStr });
+          return;
+        }
+        rawSend(objOrStr);
+      }
+      function rawSend(objOrStr) {
+        try {
+          let out = objOrStr;
+          if (typeof objOrStr !== "string") out = JSON.stringify(objOrStr);
+          ws.send(out);
+          try {
+            log("out", JSON.parse(out));
+          } catch {
+            log("out", out);
+          }
+        } catch (err) {
+          log("sys", "Send error: " + err.message);
+        }
+      }
+
+      function doSendCustom() {
+        const raw = $("#payload").value;
+        let parsed;
+        try {
+          parsed = parseMaybeJSON(raw);
+        } catch (err) {
+          log("sys", "Payload parse error: " + err.message);
+          return;
+        }
+        safeSend(parsed);
+      }
+      function doPing() {
+        safeSend({ type: "ping", ts: Date.now() });
+      }
+      function doJoin() {
+        safeSend(baseEnvelope({ type: "join" }));
+      }
+      function doInference() {
+        let text = "";
+        try {
+          const obj = parseMaybeJSON($("#payload").value);
+          if (typeof obj === "object" && obj) {
+            text = obj.text || obj.input || "";
+          }
+        } catch {}
+        if (!text) text = "Halo, mohon proses AI.";
+        const msg = baseEnvelope({
+          type: "inference",
+          text,
+          meta: { source: "fe" },
+        });
+        safeSend(msg);
+      }
+      function doBroadcastReq() {
+        const msg = baseEnvelope({
+          type: "request_broadcast",
+          message: "Hello all from FE",
+        });
+        safeSend(msg);
+      }
+
+      function exportLog() {
+        const txt = Array.from(document.querySelectorAll(".log"))
+          .map((n) => n.innerText)
+          .join("\n");
+        const blob = new Blob([txt], { type: "text/plain" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ws-log-" + Date.now() + ".txt";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      $("#btnConnect").addEventListener("click", connect);
+      $("#btnDisconnect").addEventListener("click", disconnect);
+      $("#btnSend").addEventListener("click", doSendCustom);
+      $("#btnPing").addEventListener("click", doPing);
+      $("#btnCloseGraceful").addEventListener("click", disconnect);
+      $("#btnExport").addEventListener("click", exportLog);
+      $("#btnClear").addEventListener("click", () => {
+        logsEl.innerHTML = "";
+      });
+      $("#btnJoin").addEventListener("click", doJoin);
+      $("#btnInference").addEventListener("click", doInference);
+      $("#btnBroadcastReq").addEventListener("click", doBroadcastReq);
+
+      function updateNetStatus() {
+        netStatusEl.textContent = navigator.onLine ? "online" : "offline";
+      }
+      window.addEventListener("online", updateNetStatus);
+      window.addEventListener("offline", updateNetStatus);
+      updateNetStatus();
+
+      (function initFromURL() {
+        const u = new URL(location.href);
+        const url = u.searchParams.get("url");
+        if (url) {
+          $("#wsUrl").value = url;
+        }
+        const token = u.searchParams.get("token");
+        if (token && !url?.includes("token=")) {
+          $("#headers").value =
+            ($("#headers").value ? $("#headers").value + "&" : "") +
+            "token=" +
+            token;
+        }
+        const sess = u.searchParams.get("sessionId");
+        if (sess) {
+          $("#sessionId").value = sess;
+        }
+        const room = u.searchParams.get("room");
+        if (room) {
+          $("#room").value = room;
+        }
+      })();
+
+      window.addEventListener("beforeunload", () => {
+        try {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.close(1000, "tab closed");
+          }
+        } catch {}
+      });
+    </script>
+  </body>
+</html>
